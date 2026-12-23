@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Moto Diario</title>
+<meta name="claude:search" content="Diario di bordo per motociclisti: avvisi su tagliandi e scadenze, libretto salvato sul telefono, uscite con foto scattate durante il giro, checklist di partenza e giri consigliati da Busto Arsizio. Tutti i dati restano sul dispositivo.">
+<style>
+:root{--bg:#f6f4f1;--card:#fff;--tx:#1b1b1d;--mut:#6b6b72;--ac:#e8590c;--ok:#2f9e44;--wa:#f08c00;--ko:#e03131;--bd:#e4e0da;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#111113;--card:#1c1c1f;--tx:#f2f2f3;--mut:#9a9aa3;--bd:#2c2c31}}
+:root[data-theme="dark"]{--bg:#111113;--card:#1c1c1f;--tx:#f2f2f3;--mut:#9a9aa3;--bd:#2c2c31}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--tx);font:16px/1.4 -apple-system,system-ui,Helvetica,Arial,sans-serif;padding:12px 14px 96px}
+h1{font-size:22px;margin:4px 0 10px}h2{font-size:17px;margin:0 0 8px}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:14px;padding:12px;margin:0 0 12px}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:12px}
+.stats div{background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:8px;text-align:center}
+.stats b{display:block;font-size:20px;color:var(--ac)}.stats span{font-size:12px;color:var(--mut)}
+input,select,textarea,button{font:inherit;color:var(--tx);background:var(--bg);border:1px solid var(--bd);border-radius:10px;padding:9px;width:100%;margin:3px 0}
+button{background:var(--ac);color:#fff;border:0;font-weight:600;width:auto;padding:10px 14px}
+button.g{background:transparent;color:var(--mut);border:1px solid var(--bd);font-weight:400;padding:7px 10px}
+button.big{width:100%;padding:14px;font-size:17px}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.row>*{flex:1}.row>button{flex:0 0 auto}
+.mut{color:var(--mut);font-size:13px}.lbl{color:var(--mut);font-size:12px;display:block;margin-top:6px}
+.pill{display:inline-block;border-radius:99px;padding:2px 9px;font-size:12px;color:#fff}
+.ok{background:var(--ok)}.wa{background:var(--wa)}.ko{background:var(--ko)}.nd{background:var(--mut)}
+.ph{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}.ph img{width:76px;height:76px;object-fit:cover;border-radius:8px}
+.al{padding:8px 0;border-top:1px solid var(--bd);display:flex;gap:8px;align-items:center}.al:first-of-type{border-top:0}
+.ck{display:flex;gap:10px;align-items:center;padding:7px 0;border-top:1px solid var(--bd)}.ck input{width:22px;height:22px;margin:0;flex:0 0 22px}
+nav{position:fixed;left:0;right:0;bottom:0;display:flex;background:var(--card);border-top:1px solid var(--bd);padding:6px 6px calc(6px + env(safe-area-inset-bottom,0px))}
+nav button{flex:1;background:none;color:var(--mut);font-size:12px;padding:6px 0;border-radius:8px;margin:0;border:0}
+nav button.on{color:var(--ac)}nav button i{display:block;font-style:normal;font-size:22px}
+#ov{position:fixed;inset:0;background:#000d;display:none;align-items:center;justify-content:center;z-index:9}
+#ov img{max-width:96%;max-height:92%;border-radius:8px}
+a{color:var(--ac)}
+</style>
+</head>
+<body>
+<h1>🏍️ Moto Diario</h1>
+<div id="v"></div>
+<nav id="nav"></nav>
+<div id="ov" onclick="this.style.display='none'"><img id="oi" alt=""></div>
+<script>
+var TABS=[['home','🏠','Home'],['giri','📒','Giri'],['garage','🔧','Garage'],['itin','🗺️','Dove']];
+var CL=['Casco e guanti','Giacca e protezioni','Documenti e assicurazione','Pressione gomme','Carburante','Catena e luci','Telefono carico'];
+var tab='home',S,mem={},dbp=null,dl=null;
+var DEF=[['Olio e filtro olio',6000,12],['Tagliando generale',12000,12],['Catena: pulizia e lubrifica',1000,0],['Liquido freni',0,24],['Controllo gomme',5000,6]];
+function mkBike(n){return{id:'b'+Math.random().toString(36).slice(2,7),name:n,km:0,items:DEF.map(function(d){return{n:d[0],ik:d[1],im:d[2],lk:null,ld:''}}),dl:[{n:'Assicurazione',d:''},{n:'Bollo',d:''}],lib:{ph:[],t:'',im:'',ur:''}}}
+try{S=JSON.parse(localStorage.getItem('mt'))}catch(e){}
+if(!S||!S.bikes){S={bikes:[mkBike('Kawasaki Versys 650 (2012)'),mkBike('Suzuki SV650 (Cri)')],rides:[],done:{},cl:{},pre:[],cur:null}}
+S.bikes.forEach(function(b){b.dl=b.dl.filter(function(x){return x.n!=='Revisione'});if(!b.lib)b.lib={ph:[],t:'',im:'',ur:''}});
+S.cl=S.cl||{};S.pre=S.pre||[];
+function save(){try{localStorage.setItem('mt',JSON.stringify(S))}catch(e){}}
+function esc(t){return String(t==null?'':t).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
+function today(){return new Date().toISOString().slice(0,10)}
+function val(i){return document.getElementById(i).value}
+function db(){if(!dbp)dbp=new Promise(function(ok,ko){try{var r=indexedDB.open('mt',1);r.onupgradeneeded=function(){r.result.createObjectStore('p')};r.onsuccess=function(){ok(r.result)};r.onerror=ko}catch(e){ko(e)}});return dbp}
+function putP(id,d){mem[id]=d;return db().then(function(x){x.transaction('p','readwrite').objectStore('p').put(d,id)}).catch(function(){})}
+function getP(id){if(mem[id])return Promise.resolve(mem[id]);return db().then(function(x){return new Promise(function(ok){var q=x.transaction('p').objectStore('p').get(id);q.onsuccess=function(){ok(q.result)};q.onerror=function(){ok(null)}})}).catch(function(){return null})}
+function shrink(f,m){return new Promise(function(ok){var u=URL.createObjectURL(f),i=new Image();i.onload=function(){var s=Math.min(1,m/Math.max(i.width,i.height)),c=document.createElement('canvas');c.width=i.width*s;c.height=i.height*s;c.getContext('2d').drawImage(i,0,0,c.width,c.height);URL.revokeObjectURL(u);ok(c.toDataURL('image/jpeg',.78))};i.onerror=function(){ok(null)};i.src=u})}
+function saveFiles(files,pfx,m){return Promise.all(Array.prototype.slice.call(files).map(function(f,i){return shrink(f,m).then(function(d){if(!d)return null;var id=pfx+Date.now()+'_'+i;return putP(id,d).then(function(){return id})})})).then(function(a){return a.filter(Boolean)})}
+function bike(id){return S.bikes.filter(function(b){return b.id===id})[0]}
+function days(d){return d?Math.round((new Date(d)-new Date(today()))/864e5):null}
+function addM(d,m){var x=new Date(d);x.setMonth(x.getMonth()+m);return x.toISOString().slice(0,10)}
+function eom(d){var x=new Date(d);return new Date(Date.UTC(x.getUTCFullYear(),x.getUTCMonth()+1,0)).toISOString().slice(0,10)}
+function revDate(b){var l=b.lib;if(l.ur)return eom(addM(l.ur,24));if(l.im){var d=eom(addM(l.im,48));return days(d)>=0?d:null}return null}
+function allDl(b){var o=[],r=revDate(b);if(r)o.push({n:'Revisione',d:r});return o.concat(b.dl.filter(function(x){return x.d}))}
+function st(b,it){
+if(it.lk==null&&!it.ld)return{l:-1,t:''};
+var rk=it.lk==null||!it.ik?null:it.lk+it.ik-b.km,dd=it.ld&&it.im?days(addM(it.ld,it.im)):null,t=[];
+if(rk!=null)t.push(rk<=0?'scaduto da '+(-rk)+' km':'tra '+rk+' km');
+if(dd!=null)t.push(dd<=0?'scaduto da '+(-dd)+' giorni':'tra '+dd+' giorni');
+var bad=(rk!=null&&rk<=0)||(dd!=null&&dd<=0),soon=(rk!=null&&rk<500)||(dd!=null&&dd<30);
+return{l:bad?2:soon?1:0,t:t.join(' · ')}}
+function pill(l){return'<span class="pill '+['ok','wa','ko'][l]+'">'+['OK','Presto','Scaduto'][l]+'</span>'}
+function urgent(){var u=[];S.bikes.forEach(function(b){var n=b.name.split(' (')[0];
+b.items.forEach(function(it){var s=st(b,it);if(s.l>0)u.push({l:s.l,t:n+': '+it.n+' — '+s.t})});
+allDl(b).forEach(function(x){var d=days(x.d);if(d!=null&&d<30)u.push({l:d<=0?2:1,t:n+': '+x.n+(d<=0?' scaduta':' tra '+d+' giorni')})})});
+return u.sort(function(a,b){return b.l-a.l})}
+function notify(){try{if(!('Notification' in window)||Notification.permission!=='granted'||S.nt===today())return;var u=urgent();if(!u.length)return;new Notification('Moto Diario',{body:u.length+' da controllare: '+u[0].t});S.nt=today();save()}catch(e){}}
+function navb(){document.getElementById('nav').innerHTML=TABS.map(function(t){return'<button class="'+(t[0]===tab?'on':'')+'" onclick="go(\''+t[0]+'\')"><i>'+t[1]+'</i>'+t[2]+'</button>'}).join('')}
+function go(t){tab=t;render();window.scrollTo(0,0)}
+function render(){navb();var v=document.getElementById('v');v.innerHTML={home:home,giri:giri,garage:garage,itin:itin}[tab]();loadPh()}
+function home(){
+var u=urgent(),h='<div class="card"><h2>Da tenere d’occhio</h2>';
+h+=u.length?u.map(function(x){return'<div class="al">'+pill(x.l)+'<span>'+esc(x.t)+'</span></div>'}).join(''):'<p>Tutto in regola ✅</p><p class="mut">Imposta ultimi interventi e date nel Garage per avere gli avvisi.</p>';
+h+='<div class="row" style="margin-top:8px">';
+if('Notification' in window&&Notification.permission!=='granted')h+='<button class="g" onclick="askN()">🔔 Attiva avvisi</button>';
+if(dl)h+='<button class="g" onclick="ics()">📅 Scadenze nel calendario</button>';
+h+='</div><div class="mut">Gli avvisi compaiono quando apri l’app. Per promemoria automatici anche ad app chiusa usa il calendario.</div></div>';
+if(S.cur){h+='<div class="card" style="border-color:var(--ac)"><h2>🔴 Uscita in corso</h2><p class="mut">Foto scattate: '+S.cur.ph.length+'</p><input id="cam" type="file" accept="image/*" capture="environment" onchange="shoot(this)" style="display:none"><button class="big" onclick="document.getElementById(\'cam\').click()">📸 Scatta una foto</button><div class="row" style="margin-top:8px"><button class="g" onclick="endRide()">🏁 Termina e salva</button><button class="g" onclick="S.cur=null;save();render()">Annulla</button></div></div>'}
+else h+='<button class="big" onclick="S.cur={ph:[]};save();render()">🏍️ Parti: inizia un’uscita</button><div style="height:12px"></div>';
+return h}
+function askN(){try{Notification.requestPermission().then(function(){notify();render()})}catch(e){}}
+function shoot(el){saveFiles(el.files,'c',900).then(function(ids){S.cur.ph=S.cur.ph.concat(ids);save();render()})}
+function endRide(){S.pre=S.cur.ph;S.cur=null;save();go('giri')}
+function ics(){
+var L=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//Moto Diario//IT'],n=0;
+S.bikes.forEach(function(b){var nm=b.name.split(' (')[0];allDl(b).forEach(function(x){n++;
+L.push('BEGIN:VEVENT','UID:md'+n+x.d+'@motodiario','DTSTAMP:'+today().replace(/-/g,'')+'T080000Z','DTSTART;VALUE=DATE:'+x.d.replace(/-/g,''),'SUMMARY:'+nm+' - '+x.n,'BEGIN:VALARM','ACTION:DISPLAY','DESCRIPTION:'+x.n,'TRIGGER:-P14D','END:VALARM','BEGIN:VALARM','ACTION:DISPLAY','DESCRIPTION:'+x.n,'TRIGGER:-P1D','END:VALARM','END:VEVENT')})});
+L.push('END:VCALENDAR');
+if(!n){alert_('Imposta prima almeno una scadenza nel Garage.');return}
+dl.save({filename:'scadenze-moto.ics',data:L.join('\r\n')}).catch(function(){})}
+function alert_(t){var e=document.createElement('div');e.className='card';e.textContent=t;document.getElementById('v').prepend(e)}
+function giri(){
+var tot=S.rides.reduce(function(a,r){return a+(+r.km||0)},0),nd=Object.keys(S.done).length;
+var h='<div class="stats"><div><b>'+tot+'</b><span>km nel diario</span></div><div><b>'+S.rides.length+'</b><span>uscite</span></div><div><b>'+nd+'</b><span>giri fatti</span></div></div>';
+h+='<div class="card"><h2>Nuova uscita</h2><input id="rt" placeholder="Titolo (es. Lago Maggiore con Cri)"><div class="row"><input id="rd" type="date" value="'+today()+'"><input id="rk" type="number" inputmode="numeric" placeholder="Km"></div><select id="rb">'+S.bikes.map(function(b){return'<option value="'+b.id+'">'+esc(b.name)+'</option>'}).join('')+'</select><textarea id="rn" rows="2" placeholder="Note, soste, com’era la strada…"></textarea>'+(S.pre.length?'<p class="mut">📸 '+S.pre.length+' foto dall’uscita in corso saranno allegate.</p>':'')+'<label class="lbl">Aggiungi foto (scatta o scegli)</label><input id="rf" type="file" accept="image/*" multiple><button onclick="addRide()">Salva uscita</button><div class="mut">I km si sommano al contachilometri della moto.</div></div>';
+S.rides.slice().sort(function(a,b){return b.date<a.date?-1:1}).forEach(function(r){var b=bike(r.bike);
+h+='<div class="card"><div class="row"><div><b>'+esc(r.title||'Uscita')+'</b><div class="mut">'+esc(r.date)+' · '+(r.km||0)+' km · '+esc(b?b.name:'')+'</div></div><button class="g" onclick="delRide(\''+r.id+'\')">🗑</button></div>'+(r.note?'<p>'+esc(r.note)+'</p>':'')+'<div class="ph" data-p="'+(r.photos||[]).join(',')+'"></div></div>'});
+if(!S.rides.length)h+='<p class="mut">Ancora nessuna uscita: la prima è quella che conta! 🏁</p>';
+return h}
+function loadPh(){document.querySelectorAll('.ph').forEach(function(el){var ids=el.getAttribute('data-p');if(!ids)return;ids.split(',').forEach(function(id){getP(id).then(function(d){if(!d)return;var i=new Image();i.src=d;i.alt='Foto';i.onclick=function(){document.getElementById('oi').src=d;document.getElementById('ov').style.display='flex'};el.appendChild(i)})})})}
+function addRide(){
+var r={id:'r'+Date.now(),date:val('rd')||today(),title:val('rt'),km:+val('rk')||0,bike:val('rb'),note:val('rn'),photos:S.pre.slice()};
+saveFiles(document.getElementById('rf').files,'r',900).then(function(ids){r.photos=r.photos.concat(ids);S.pre=[];S.rides.push(r);var b=bike(r.bike);if(b)b.km+=r.km;save();render()})}
+function delRide(id){S.rides=S.rides.filter(function(r){return r.id!==id});save();render()}
+function garage(){var h='';
+S.bikes.forEach(function(b,bi){var l=b.lib,rv=revDate(b),rd=days(rv);
+h+='<div class="card"><h2>'+esc(b.name)+'</h2><label class="lbl">Contachilometri (km)</label><input type="number" inputmode="numeric" value="'+b.km+'" onchange="setKm('+bi+',this.value)">';
+h+='<h2 style="margin-top:12px">📄 Libretto (resta sul tuo telefono)</h2><div class="ph" data-p="'+l.ph.join(',')+'"></div><input id="lf'+bi+'" type="file" accept="image/*" multiple onchange="addLib('+bi+',this)"><div class="mut">Fotografa il libretto: lo conservi qui, offline. Poi copia da lì i dati sotto e l’app calcola da sola la revisione.</div>';
+h+='<label class="lbl">Targa</label><input value="'+esc(l.t)+'" onchange="setLib('+bi+',\'t\',this.value)"><label class="lbl">Prima immatricolazione (campo B)</label><input type="date" value="'+l.im+'" onchange="setLib('+bi+',\'im\',this.value)"><label class="lbl">Ultima revisione (timbro sul libretto)</label><input type="date" value="'+l.ur+'" onchange="setLib('+bi+',\'ur\',this.value)">';
+h+='<p>'+(rv?'Revisione entro <b>'+rv+'</b> '+pill(rd<=0?2:rd<30?1:0):'<span class="mut">Inserisci immatricolazione e, se già fatta, l’ultima revisione.</span>')+'</p><div class="mut">Moto: prima revisione dopo 4 anni, poi ogni 2, entro fine mese. Verifica sempre sul libretto.</div>';
+h+='<h2 style="margin-top:12px">Altre scadenze</h2>';
+b.dl.forEach(function(x,di){var d=days(x.d);h+='<div class="row"><span>'+esc(x.n)+(d!=null?' '+pill(d<=0?2:d<30?1:0):'')+'</span><input type="date" value="'+x.d+'" onchange="setDl('+bi+','+di+',this.value)"></div>'});
+h+='<h2 style="margin-top:12px">Manutenzione</h2>';
+b.items.forEach(function(it,ii){var s=st(b,it);
+h+='<div style="border-top:1px solid var(--bd);padding:8px 0"><div class="row"><b>'+esc(it.n)+'</b>'+(s.l<0?'<span class="pill nd">Da impostare</span>':pill(s.l))+'</div><div class="mut">'+(it.ik?'ogni '+it.ik+' km ':'')+(it.im?'ogni '+it.im+' mesi':'')+'</div><div class="mut">'+s.t+'</div><div class="row"><input type="number" inputmode="numeric" placeholder="Ultimo a km" value="'+(it.lk==null?'':it.lk)+'" onchange="setIt('+bi+','+ii+',\'lk\',this.value)"><input type="date" value="'+it.ld+'" onchange="setIt('+bi+','+ii+',\'ld\',this.value)"></div><div class="row"><button class="g" onclick="doneIt('+bi+','+ii+')">✅ Fatto ora</button><button class="g" onclick="delIt('+bi+','+ii+')">🗑</button></div></div>'});
+h+='<div class="row"><input id="n'+bi+'" placeholder="Nuova voce"><input id="k'+bi+'" type="number" placeholder="ogni km"><input id="m'+bi+'" type="number" placeholder="ogni mesi"><button onclick="addIt('+bi+')">+</button></div></div>'});
+return h}
+function addLib(b,el){saveFiles(el.files,'l',1600).then(function(ids){S.bikes[b].lib.ph=S.bikes[b].lib.ph.concat(ids);save();render()})}
+function setLib(b,f,v){S.bikes[b].lib[f]=v;save();render()}
+function setKm(b,v){S.bikes[b].km=+v||0;save();render()}
+function setIt(b,i,f,v){S.bikes[b].items[i][f]=f==='lk'?(v===''?null:+v):v;save();render()}
+function doneIt(b,i){var it=S.bikes[b].items[i];it.lk=S.bikes[b].km;it.ld=today();save();render()}
+function delIt(b,i){S.bikes[b].items.splice(i,1);save();render()}
+function addIt(b){var n=val('n'+b);if(!n)return;S.bikes[b].items.push({n:n,ik:+val('k'+b)||0,im:+val('m'+b)||0,lk:null,ld:''});save();render()}
+function setDl(b,i,v){S.bikes[b].dl[i].d=v;save();render()}
+var IT=[
+['Giro del Lago Maggiore','~170 km · giornata','Sesto Calende, Luino, Cannobio e ritorno dalla sponda piemontese: laghi e tanti punti per una pausa.','Lago Maggiore'],
+['Campo dei Fiori e Sacro Monte','~70 km · mezza giornata','Da Varese sulla strada panoramica del Campo dei Fiori: curve e vista sulla pianura.','Campo dei Fiori Varese'],
+['Lago d’Orta e Mottarone','~140 km · mezza giornata','Orta San Giulio e salita al Mottarone: asfalto bello e vista sui due laghi.','Mottarone'],
+['Val Veddasca','~130 km · mezza giornata','Da Maccagno verso Indemini, tra borghi e curve in quota sopra il Lago Maggiore.','Val Veddasca'],
+['Val Vigezzo e Centovalli','~250 km · giornata','Domodossola, Santa Maria Maggiore, Locarno: porta i documenti, si entra in Svizzera.','Centovalli'],
+['Valsassina e Lago di Como','~200 km · giornata','Da Lecco in Valsassina e rientro sul lago: mix di panorami e strade scorrevoli.','Valsassina']];
+function itin(){var h='<p class="mut">Distanze e tempi indicativi da Busto Arsizio. Segna i giri fatti.</p>';
+IT.forEach(function(x,i){var d=S.done[i];h+='<div class="card"><div class="row"><b>'+x[0]+'</b><button class="g" onclick="tg('+i+')">'+(d?'✅ Fatto':'Da fare')+'</button></div><div class="mut">'+x[1]+'</div><p>'+x[2]+'</p><a href="https://www.google.com/maps/search/?api=1&amp;query='+encodeURIComponent(x[3])+'" target="_blank" rel="noopener">Apri su Maps</a></div>'});return h}
+function tg(i){if(S.done[i])delete S.done[i];else S.done[i]=1;save();render()}
+render();notify();
+try{claude.use('downloads').then(function(d){if(d){dl=d;if(tab==='home')render()}}).catch(function(){})}catch(e){}
+</script>
+</body>
+</html>
